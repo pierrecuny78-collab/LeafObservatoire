@@ -28,4 +28,3 @@ class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:
  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Mes observations",style=MaterialTheme.typography.titleMedium);TextButton(onClick={entries=emptyList();prefs.edit().remove("items").apply()}){Text("Effacer")}}
  LazyColumn(verticalArrangement=Arrangement.spacedBy(7.dp)){items(entries){raw->val o=JSONObject(raw);ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){Text(o.optString("name"),style=MaterialTheme.typography.titleMedium);Text(o.optString("type")+" • "+o.optString("place"));Text("Note personnelle : "+o.optInt("rating")+"/5");if(o.optString("positive").isNotBlank())Text("Positif : "+o.optString("positive"));if(o.optString("negative").isNotBlank())Text("À améliorer : "+o.optString("negative"));if(o.optString("source").isNotBlank())Text("Source : "+o.optString("source"))}}}}
  }}}}
-}
