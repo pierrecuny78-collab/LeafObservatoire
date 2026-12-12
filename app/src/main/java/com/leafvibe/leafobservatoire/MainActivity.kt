@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
 class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{ObservatoireScreen()}}}
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable fun ObservatoireScreen(){
  val ctx=androidx.compose.ui.platform.LocalContext.current;val prefs=remember{ctx.getSharedPreferences("leafobservatoire",0)}
  var name by remember{mutableStateOf("")};var type by remember{mutableStateOf("Organisation")};var place by remember{mutableStateOf("")};var positive by remember{mutableStateOf("")};var negative by remember{mutableStateOf("")};var source by remember{mutableStateOf("")};var rating by remember{mutableIntStateOf(3)};var message by remember{mutableStateOf("")}
