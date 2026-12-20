@@ -29,8 +29,8 @@ class LeafObservatoireApp : Application() {
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             val report = try {
                 val sw = StringWriter(); error.printStackTrace(PrintWriter(sw))
-                "LeafObservatoire — journal de crash\n${Date()}\n$sw"
-            } catch (_: Exception) { "LeafObservatoire — crash sans détail lisible." }
+                "__APPNAME__ — journal de crash\n${Date()}\n$sw"
+            } catch (_: Exception) { "__APPNAME__ — crash sans détail lisible." }
             try { File(filesDir, "crash.txt").writeText(report) } catch (_: Exception) {}
             // Anti-boucle : si l'écran d'erreur lui-même plante, on laisse Android fermer.
             val inCrashScreen = error.stackTrace.any { it.className == CrashActivity::class.java.name }
@@ -59,16 +59,16 @@ class CrashActivity : Activity() {
             orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad)
         }
         root.addView(TextView(this).apply {
-            text = "LeafObservatoire a rencontré un problème"
+            text = "__APPNAME__ a rencontré un problème"
             textSize = 20f
         })
         root.addView(TextView(this).apply {
             text = "Tes données et tes catégories ne sont pas effacés. " +
-                "Tu peux rouvrir LeafObservatoire, ou copier le journal ci-dessous pour le montrer."
+                "Tu peux rouvrir __APPNAME__, ou copier le journal ci-dessous pour le montrer."
             setPadding(0, pad / 2, 0, pad / 2)
         })
         root.addView(Button(this).apply {
-            text = "Rouvrir LeafObservatoire"
+            text = "Rouvrir __APPNAME__"
             setOnClickListener {
                 startActivity(Intent(this@CrashActivity, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -79,7 +79,7 @@ class CrashActivity : Activity() {
             text = "Copier le journal de crash"
             setOnClickListener {
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("LeafObservatoire crash", report))
+                cm.setPrimaryClip(ClipData.newPlainText("__APPNAME__ crash", report))
                 text = "Journal copié"
             }
         })

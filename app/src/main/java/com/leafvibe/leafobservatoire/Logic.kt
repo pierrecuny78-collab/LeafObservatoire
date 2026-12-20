@@ -44,16 +44,32 @@ fun normalize(s: String): String =
     Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
         .replace(Regex("\\p{Mn}+"), "")
 
+/** Index de recherche borné : le texte normalisé de chaque fiche est calculé
+ *  une fois puis réutilisé à chaque frappe (cache LRU, 1500 fiches max). */
+object SearchIndex {
+    private val cache = object : LinkedHashMap<Long, Pair<Long, String>>(256, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Pair<Long, String>>) = size > 1500
+    }
+    fun haystack(item: LeafItem): String {
+        val hit = cache[item.id]
+        if (hit != null && hit.first == item.updated) return hit.second
+        val hay = normalize(listOf(item.title, item.category, item.sub, item.desc,
+            item.status, item.note, item.extra, item.tags.joinToString(" ")).joinToString(" "))
+        cache[item.id] = item.updated to hay
+        return hay
+    }
+    fun size(): Int = cache.size
+}
+
 fun matches(item: LeafItem, query: String): Boolean {
     val q = normalize(query.trim())
     if (q.isEmpty()) return true
-    val hay = normalize(listOf(item.title, item.category, item.sub, item.desc,
-        item.status, item.note, item.extra, item.tags.joinToString(" ")).joinToString(" "))
+    val hay = SearchIndex.haystack(item)
     return q.split(Regex("\\s+")).all { hay.contains(it) }
 }
 
-enum class QuickFilter { TOUS, FAVORIS, RECENTS, ACTIFS }
-enum class SortMode { RECENT, AZ, NOTE, VALEUR }
+enum class QuickFilter { TOUS, FAVORIS, RECENTS, ACTIFS, MINE, NOTED }
+enum class SortMode { RECENT, AZ, NOTE, VALEUR, VALEUR_ASC, FAVORIS }
 
 fun filterItems(items: List<LeafItem>, query: String, category: String,
                 status: String, quick: QuickFilter, sort: SortMode): List<LeafItem> {
@@ -66,6 +82,8 @@ fun filterItems(items: List<LeafItem>, query: String, category: String,
             QuickFilter.FAVORIS -> it.fav
             QuickFilter.RECENTS -> true
             QuickFilter.ACTIFS -> it.on
+            QuickFilter.MINE -> !it.seed
+            QuickFilter.NOTED -> it.rating > 0
         }
     }
     out = when {
@@ -73,6 +91,10 @@ fun filterItems(items: List<LeafItem>, query: String, category: String,
         sort == SortMode.AZ -> out.sortedBy { normalize(it.title) }
         sort == SortMode.NOTE -> out.sortedWith(compareByDescending<LeafItem> { it.rating }.thenBy { normalize(it.title) })
         sort == SortMode.VALEUR -> out.sortedByDescending { it.value }
+        sort == SortMode.VALEUR_ASC -> out.sortedBy { it.value }
+        sort == SortMode.FAVORIS -> out.sortedWith(
+            compareByDescending<LeafItem> { it.fav }.thenByDescending { it.rating }
+                .thenBy { normalize(it.title) })
         else -> out
     }
     return out
@@ -351,3 +373,45 @@ object LeafJson {
         }
     }
 }
+
+/** Étiquettes les plus utilisées (nuage cliquable en tête de liste). */
+fun topTags(items: List<LeafItem>, limit: Int = 10): List<Pair<String, Int>> =
+    items.flatMap { it.tags }.filter { it.isNotBlank() }
+        .groupingBy { it }.eachCount().entries
+        .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+        .take(limit).map { it.key to it.value }
+
+/** Titres en double (même titre normalisé), pour repérer les fiches à fusionner. */
+fun duplicateTitles(items: List<LeafItem>): List<String> =
+    items.groupingBy { normalize(it.title) }.eachCount()
+        .filter { it.value > 1 }.keys.sorted()
+
+/** Nouvelles graines 0.3.0 (numéro >= 100) absentes de la bibliothèque existante :
+ *  ajoutées une seule fois à la mise à jour, sans ressusciter les anciennes
+ *  graines que Pierre aurait supprimées, et sans toucher à ses fiches. */
+fun missingNewSeeds(existing: List<LeafItem>, seeds: List<LeafItem>): List<LeafItem> {
+    val titles = existing.map { normalize(it.title) }.toSet()
+    val ids = existing.map { it.id }.toSet()
+    // Graines 0.3.0 : numéro >= 100 dans leur base (1000/2000/3000/4000 selon l'app).
+    return seeds.filter { it.seed && it.id % 1000 >= 100 && it.id !in ids && normalize(it.title) !in titles }
+}
+
+/** Export tableur (CSV, point-virgule pour Excel français). */
+fun csvExport(items: List<LeafItem>): String {
+    fun cell(v: String) = "\"" + v.replace("\"", "\"\"") + "\""
+    val head = "Titre;Catégorie;Sous-titre;Statut;Favori;Actif;Valeur;Note;Étiquettes;Description;Notes"
+    return head + "\n" + items.joinToString("\n") {
+        listOf(cell(it.title), cell(it.category), cell(it.sub), cell(it.status),
+            if (it.fav) "oui" else "non", if (it.on) "oui" else "non",
+            it.value.toString(), it.rating.toString(),
+            cell(it.tags.joinToString(", ")), cell(it.desc), cell(it.note)).joinToString(";")
+    }
+}
+
+/** Liste texte simple, à copier/partager (résultats affichés). */
+fun textList(app: String, items: List<LeafItem>): String =
+    app + " — " + items.size + " élément(s)\n" + items.joinToString("\n") {
+        "• " + it.title + " (" + it.category + ")" +
+            (if (it.status.isNotBlank()) " — " + it.status else "") +
+            (if (it.fav) " ★" else "")
+    }

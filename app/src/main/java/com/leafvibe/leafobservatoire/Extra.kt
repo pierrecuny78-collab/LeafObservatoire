@@ -3,8 +3,10 @@ package com.leafvibe.leafobservatoire
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Calendar
@@ -88,5 +90,64 @@ fun ExtraPanel(items: List<LeafItem>, text: Color, muted: Color, accent: Color,
         }
         Text("Astuce terrain : thème « Nuit rouge » dans les Réglages pour protéger ta vision nocturne.",
             color = muted, fontSize = 11.sp)
+        ExtraMore(items, text, muted, accent, update, open)
+    }
+}
+
+/** Grossissement = focale du télescope / focale de l'oculaire. */
+fun magnification(scopeFocalMm: Double, eyepieceMm: Double): Double =
+    if (eyepieceMm <= 0.0) 0.0 else scopeFocalMm / eyepieceMm
+
+/** Champ réel approché (degrés) pour un oculaire courant de 50° de champ apparent. */
+fun trueFieldDegrees(magnification: Double, apparentField: Double = 50.0): Double =
+    if (magnification <= 0.0) 0.0 else apparentField / magnification
+
+fun bortleLabel(level: Int): String = when (level) {
+    1 -> "Ciel exceptionnel : Voie lactée éclatante, ombres portées"
+    2 -> "Ciel très noir : Voie lactée très structurée"
+    3 -> "Ciel de campagne : Voie lactée bien visible"
+    4 -> "Transition rural/urbain : Voie lactée visible au zénith"
+    5 -> "Ciel périurbain : Voie lactée faible, horizons lavés"
+    6 -> "Ciel de banlieue claire : Voie lactée à peine devinée"
+    7 -> "Ciel urbain : Lune, planètes et étoiles brillantes"
+    8 -> "Ciel de centre-ville : constellations principales seulement"
+    else -> "Ciel très pollué : Lune et planètes surtout"
+}
+
+@Composable
+fun ExtraMore(items: List<LeafItem>, text: Color, muted: Color, accent: Color,
+              update: (LeafItem) -> Unit, open: (LeafItem) -> Unit) {
+    var scope by remember { mutableStateOf("750") }
+    var eyepiece by remember { mutableStateOf("10") }
+    var bortle by remember { mutableIntStateOf(5) }
+    val mag = magnification(scope.replace(',', '.').toDoubleOrNull() ?: 0.0,
+        eyepiece.replace(',', '.').toDoubleOrNull() ?: 0.0)
+    HorizontalDivider()
+    Text("Calculateur de grossissement :", color = text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(scope, { scope = it }, label = { Text("Focale télescope (mm)") },
+            singleLine = true, modifier = Modifier.weight(1f))
+        OutlinedTextField(eyepiece, { eyepiece = it }, label = { Text("Oculaire (mm)") },
+            singleLine = true, modifier = Modifier.weight(1f))
+    }
+    if (mag > 0) Text("Grossissement ≈ ×${mag.toInt()} · champ réel ≈ " +
+        String.format(java.util.Locale.FRANCE, "%.2f", trueFieldDegrees(mag)) +
+        "° (la pleine Lune fait 0,5°)", color = muted, fontSize = 12.sp)
+    Text("Pollution lumineuse de ton lieu (échelle de Bortle) : $bortle/9",
+        color = text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    Slider(value = bortle.toFloat(), onValueChange = { bortle = it.toInt().coerceIn(1, 9) },
+        valueRange = 1f..9f, steps = 7)
+    Text(bortleLabel(bortle), color = muted, fontSize = 12.sp)
+    val checklist = listOf("Lampe rouge", "Piles de rechange", "Cartes du ciel",
+        "Carnet et crayon", "Vêtements chauds", "Thermos", "Chaise")
+    val checked = remember { mutableStateListOf<Boolean>().apply { addAll(List(checklist.size) { false }) } }
+    Text("Checklist de sortie (${checked.count { it }}/${checklist.size}) :",
+        color = text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    checklist.forEachIndexed { idx, label ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = checked[idx], onCheckedChange = { checked[idx] = it },
+                colors = CheckboxDefaults.colors(checkedColor = accent))
+            Text(label, color = text, fontSize = 13.sp)
+        }
     }
 }

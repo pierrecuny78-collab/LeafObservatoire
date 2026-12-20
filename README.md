@@ -25,3 +25,12 @@ depuis l'ancien format (`leafobservatoire`/`items`) et tenues à jour.
 
 Limite honnête : pas de carte du ciel en temps réel ni de météo ; la phase
 de Lune est calculée localement, précise à quelques heures.
+
+## Version 0.3.0 — plus de fonctions, plus fluide
+
+- Nouvelles catégories, modèles d'ajout rapide et 18 fiches de départ supplémentaires (ajoutées une seule fois à la mise à jour, sans toucher aux fiches existantes ni ressusciter les anciennes graines supprimées).
+- Panneau spécial enrichi propre à ce Leaf (voir l'écran d'accueil).
+- Fluidité : recherche différée et indexée (cache borné), liste paginée (60 par 60), sauvegarde et import/export en arrière-plan, curseur enregistré au lever du doigt, animations légères, mode calme et sûr.
+- Enlevé : l'onglet Ajouter qui doublonnait le bouton +, le pied de territoire en bas de liste (reste dans les Réglages).
+- Nouveaux filtres (À moi, Notés), tris (favoris d'abord, valeur ↑), nuage d'étiquettes cliquable, export CSV, copie de la liste, répartition par catégorie, alerte titres en double.
+- Installer par-dessus l'ancienne version, sans désinstaller.

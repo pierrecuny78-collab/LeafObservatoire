@@ -33,8 +33,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.os.Handler
+import android.os.Looper
 import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.random.Random
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,7 +50,19 @@ class MainActivity : ComponentActivity() {
         val v2 = prefs.getString("items_v2", null)
         val legacyRaw = prefs.getString(AppConfig.legacyKey, null)
         val initial: List<LeafItem> = when {
-            v2 != null -> LeafJson.parseItems(v2)
+            v2 != null -> {
+                val existing = LeafJson.parseItems(v2)
+                if (prefs.getBoolean("seed_v3_done", false)) existing
+                else {
+                    // 0.3.0 : nouvelles fiches de départ ajoutées une seule fois,
+                    // fiches de Pierre intactes, anciennes graines supprimées non ressuscitées.
+                    val merged = existing + missingNewSeeds(existing, AppConfig.seeds())
+                    prefs.edit().putBoolean("seed_v3_done", true)
+                        .putString("items_v2", LeafJson.exportJson(AppConfig.name, AppConfig.version, merged))
+                        .apply()
+                    merged
+                }
+            }
             legacyRaw != null -> {
                 val legacy = if (AppConfig.legacyKind == "simple") LeafJson.parseLegacySimple(legacyRaw)
                              else LeafJson.parseLegacy(legacyRaw)
@@ -66,6 +83,8 @@ class MainActivity : ComponentActivity() {
             }
             else -> AppConfig.seeds()
         }
+        if (!prefs.getBoolean("seed_v3_done", false))
+            prefs.edit().putBoolean("seed_v3_done", true).apply()
         setContent { LeafApp(initial) }
     }
 }
@@ -87,18 +106,31 @@ private fun LeafApp(initial: List<LeafItem>) {
         AppConfig.thirdTheme -> Palette(Color(0xFF0A0505), Color(0xFF1D0D0D), Color(0xFFFFD9D0), Color(0xFFC08A80), true)
         else -> Palette(AppConfig.darkBg, AppConfig.darkPanel, Color.White, Color(0xFFB9C6D4), true)
     }
+    // Sauvegarde hors fil d'affichage, coalescée : pendant un geste ou une rafale
+    // de toucher, seule la dernière version est sérialisée, en arrière-plan.
+    val saveExecutor = remember { Executors.newSingleThreadExecutor() }
+    val savePending = remember { AtomicBoolean(false) }
+    val saveLatest = remember { arrayOfNulls<List<LeafItem>>(1) }
     fun save() {
-        // v2 complète + ancien format "items" tenu à jour (retour arrière possible).
-        prefs.edit()
-            .putString("items_v2", LeafJson.exportJson(AppConfig.name, AppConfig.version, items.toList()))
-            .putString(AppConfig.legacyKey,
-                when (AppConfig.legacyKind) {
-                    "simple" -> LeafJson.legacySimpleToJson(items.toList())
-                    "records" -> LeafJson.recordsToJson(items.toList())
-                    "observatoire" -> LeafJson.observatoireToJson(items.toList())
-                    else -> LeafJson.legacyToJson(items.map { toLegacy(it, AppConfig.statuses.first()) })
-                })
-            .apply()
+        synchronized(saveLatest) { saveLatest[0] = items.toList() }
+        if (!savePending.compareAndSet(false, true)) return
+        saveExecutor.execute {
+            while (true) {
+                val snapshot = synchronized(saveLatest) { val v = saveLatest[0]; saveLatest[0] = null; v }
+                if (snapshot == null) { savePending.set(false); break }
+                // v2 complète + ancien format tenu à jour (retour arrière possible).
+                prefs.edit()
+                    .putString("items_v2", LeafJson.exportJson(AppConfig.name, AppConfig.version, snapshot))
+                    .putString(AppConfig.legacyKey,
+                        when (AppConfig.legacyKind) {
+                            "simple" -> LeafJson.legacySimpleToJson(snapshot)
+                            "records" -> LeafJson.recordsToJson(snapshot)
+                            "observatoire" -> LeafJson.observatoireToJson(snapshot)
+                            else -> LeafJson.legacyToJson(snapshot.map { toLegacy(it, AppConfig.statuses.first()) })
+                        })
+                    .apply()
+            }
+        }
     }
     fun saveUi() {
         prefs.edit().putString("ui_theme", theme).putInt("ui_accent", accentIdx)
@@ -118,15 +150,23 @@ private fun LeafApp(initial: List<LeafItem>) {
     var editId by remember { mutableStateOf<Long?>(null) }
     var adding by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-    val shown = filterItems(items, query, category, status, quick, sort)
-    val st = stats(items)
+    var effectiveQuery by remember { mutableStateOf("") }
+    LaunchedEffect(query) { delay(150); effectiveQuery = query }
+    var visibleCount by remember { mutableIntStateOf(60) }
+    LaunchedEffect(effectiveQuery, category, status, quick, sort) { visibleCount = 60 }
+    val shown by remember(effectiveQuery, category, status, quick, sort) {
+        derivedStateOf { filterItems(items.toList(), effectiveQuery, category, status, quick, sort) }
+    }
+    val st by remember { derivedStateOf { stats(items.toList()) } }
+    val counts by remember { derivedStateOf { categoryCounts(items.toList(), AppConfig.categories) } }
+    val tagsCloud by remember { derivedStateOf { topTags(items.toList()) } }
 
     MaterialTheme(colorScheme = if (pal.dark) darkColorScheme(primary = accent, background = pal.bg, surface = pal.panel, onSurface = pal.text)
                                else lightColorScheme(primary = accent, background = pal.bg, surface = pal.panel, onSurface = pal.text)) {
         Scaffold(containerColor = pal.bg,
             bottomBar = {
                 NavigationBar(containerColor = pal.panel) {
-                    listOf("Accueil" to "⌂", AppConfig.addLabel to "+", "Réglages" to "⚙").forEachIndexed { idx, (label, icon) ->
+                    listOf("Accueil" to "⌂", "Réglages" to "⚙").forEachIndexed { idx, (label, icon) ->
                         NavigationBarItem(selected = tab == idx, onClick = { tab = idx },
                             icon = { Text(icon, fontSize = 19.sp) }, label = { Text(label, fontSize = 11.sp) })
                     }
@@ -138,10 +178,7 @@ private fun LeafApp(initial: List<LeafItem>) {
                 }
             }) { pad ->
             when (tab) {
-                1 -> AddScreen(pal, accent, onSave = { item ->
-                    items.add(0, item); save(); tab = 0; message = "« ${item.title} » ajouté."
-                })
-                2 -> SettingsScreen(pal, accent, theme, { theme = it; saveUi() },
+                1 -> SettingsScreen(pal, accent, theme, { theme = it; saveUi() },
                     accentIdx, { accentIdx = it; saveUi() }, grid, { grid = it; saveUi() },
                     safeMode, { safeMode = it; saveUi() }, items.toList(), st,
                     onImport = { imported ->
@@ -189,10 +226,21 @@ private fun LeafApp(initial: List<LeafItem>) {
                                     FilterChip(quick == QuickFilter.FAVORIS, { quick = QuickFilter.FAVORIS }, label = { Text("★ Favoris") })
                                     FilterChip(quick == QuickFilter.RECENTS, { quick = QuickFilter.RECENTS }, label = { Text("Récents") })
                                     FilterChip(quick == QuickFilter.ACTIFS, { quick = QuickFilter.ACTIFS }, label = { Text(AppConfig.activeLabel.replaceFirstChar { it.uppercase() }) })
+                                    FilterChip(quick == QuickFilter.MINE, { quick = QuickFilter.MINE }, label = { Text("À moi") })
+                                    FilterChip(quick == QuickFilter.NOTED, { quick = QuickFilter.NOTED }, label = { Text("Notés ★") })
                                     AssistChip(onClick = {
                                         val pool = shown.ifEmpty { items.toList() }
                                         if (pool.isNotEmpty()) detailId = pool[Random.nextInt(pool.size)].id
                                     }, label = { Text("⚄ Aléatoire") })
+                                }
+                                if (tagsCloud.isNotEmpty() && !safeMode) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        tagsCloud.forEach { (tag, n) ->
+                                            AssistChip(onClick = { query = tag },
+                                                label = { Text("#$tag ($n)", fontSize = 11.sp) })
+                                        }
+                                    }
                                 }
                                 if (message.isNotBlank()) {
                                     Spacer(Modifier.height(6.dp))
@@ -215,7 +263,7 @@ private fun LeafApp(initial: List<LeafItem>) {
                                 Text("CATÉGORIES", color = accent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     FilterChip(category == "Tout", { category = "Tout" }, label = { Text("Tout (${items.size})") })
-                                    categoryCounts(items, AppConfig.categories).forEach { (c, n) ->
+                                    counts.forEach { (c, n) ->
                                         FilterChip(category == c, { category = c }, label = { Text("$c ($n)") })
                                     }
                                 }
@@ -226,26 +274,40 @@ private fun LeafApp(initial: List<LeafItem>) {
                                     }
                                     Spacer(Modifier.width(8.dp))
                                     listOf(SortMode.RECENT to "Tri : récent", SortMode.AZ to "Tri : A-Z",
-                                           SortMode.NOTE to "Tri : note", SortMode.VALEUR to "Tri : ${AppConfig.valueLabel.lowercase()}")
+                                           SortMode.NOTE to "Tri : note", SortMode.FAVORIS to "Tri : favoris d'abord",
+                                           SortMode.VALEUR to "Tri : ${AppConfig.valueLabel.lowercase()} ↓",
+                                           SortMode.VALEUR_ASC to "Tri : ${AppConfig.valueLabel.lowercase()} ↑")
                                         .forEach { (m, label) ->
                                             FilterChip(sort == m, { sort = m }, label = { Text(label, fontSize = 11.sp) })
                                         }
                                 }
-                                Text("${shown.size} résultat(s)", color = pal.muted, fontSize = 12.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("${shown.size} résultat(s)", color = pal.muted, fontSize = 12.sp,
+                                        modifier = Modifier.weight(1f))
+                                    if (query.isNotBlank() || category != "Tout" || status != "Tous" || quick != QuickFilter.TOUS)
+                                        TextButton(onClick = { query = ""; category = "Tout"; status = "Tous"; quick = QuickFilter.TOUS }) {
+                                            Text("Tout réafficher", fontSize = 12.sp)
+                                        }
+                                }
                             }
                         }
                         if (shown.isEmpty()) item(span = { GridItemSpan(cols) }) {
                             Text("Rien ici pour l'instant. Change de recherche ou appuie sur + pour ajouter.",
                                 color = pal.muted)
                         }
-                        items(shown, key = { it.id }) { item ->
-                            ItemCard(item, pal, accent, compact = cols == 2,
-                                onOpen = { detailId = item.id },
-                                onFav = { update(item.copy(fav = !item.fav)) },
-                                onToggle = { update(item.copy(on = !item.on)) })
+                        items(shown.take(visibleCount), key = { it.id }) { item ->
+                            Box(if (safeMode) Modifier else Modifier.animateItem()) {
+                                ItemCard(item, pal, accent, compact = cols == 2,
+                                    onOpen = { detailId = item.id },
+                                    onFav = { update(item.copy(fav = !item.fav)) },
+                                    onToggle = { update(item.copy(on = !item.on)) })
+                            }
                         }
-                        item(span = { GridItemSpan(cols) }) {
-                            Text(AppConfig.territory, color = pal.muted, fontSize = 11.sp)
+                        if (shown.size > visibleCount) item(span = { GridItemSpan(cols) }) {
+                            OutlinedButton(onClick = { visibleCount += 60 },
+                                modifier = Modifier.fillMaxWidth()) {
+                                Text("Afficher plus (${shown.size - visibleCount} restants)")
+                            }
                         }
                     }
                 }
@@ -347,10 +409,12 @@ private fun DetailDialog(item: LeafItem, pal: Palette, accent: Color, onDismiss:
                     Switch(checked = item.on, onCheckedChange = { onUpdate(item.copy(on = it)) })
                 }
                 if (AppConfig.hasValue) Column {
-                    Text("${AppConfig.valueLabel} : ${formatValue(item.value, AppConfig.valueUnit)}",
+                    var sliderValue by remember(item.id) { mutableFloatStateOf(item.value.toFloat()) }
+                    Text("${AppConfig.valueLabel} : ${formatValue(sliderValue.toDouble(), AppConfig.valueUnit)}",
                         color = pal.text, fontSize = 12.sp)
-                    Slider(value = item.value.toFloat(),
-                        onValueChange = { onUpdate(item.copy(value = it.toDouble())) },
+                    Slider(value = sliderValue,
+                        onValueChange = { sliderValue = it },
+                        onValueChangeFinished = { onUpdate(item.copy(value = sliderValue.toDouble())) },
                         valueRange = AppConfig.valueMin.toFloat()..AppConfig.valueMax.toFloat())
                 }
                 OutlinedTextField(note, { note = it }, label = { Text("Mes notes personnelles") },
@@ -363,6 +427,11 @@ private fun DetailDialog(item: LeafItem, pal: Palette, accent: Color, onDismiss:
                             Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text),
                             "Partager"))
                     }) { Text("Partager") }
+                    TextButton(onClick = {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText(item.title,
+                            "${item.title} (${item.category})\n${item.desc}\n${item.note}".trim()))
+                    }) { Text("Copier") }
                     if (item.extra.startsWith("http")) TextButton(onClick = {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.extra))) }
                     }) { Text("Ouvrir le lien") }
@@ -397,6 +466,15 @@ private fun ItemFormDialog(existing: LeafItem?, pal: Palette, accent: Color,
         title = { Text(if (existing == null) AppConfig.addTitle else "Modifier") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (existing == null && AppConfig.quickAdds.isNotEmpty()) {
+                    Text("Modèles rapides — un toucher remplit la fiche :", color = pal.muted, fontSize = 12.sp)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AppConfig.quickAdds.forEach { (t, c, subT) ->
+                            AssistChip(onClick = { title = t; category = c; sub = subT },
+                                label = { Text(t, fontSize = 11.sp) })
+                        }
+                    }
+                }
                 OutlinedTextField(title, { title = it }, label = { Text("Nom *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Text("Catégorie", color = pal.muted, fontSize = 12.sp)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -438,24 +516,6 @@ private fun ItemFormDialog(existing: LeafItem?, pal: Palette, accent: Color,
 }
 
 @Composable
-private fun AddScreen(pal: Palette, accent: Color, onSave: (LeafItem) -> Unit) {
-    var showForm by remember { mutableStateOf(true) }
-    Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(AppConfig.addTitle, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = pal.text)
-        Text(AppConfig.addHint, color = pal.muted)
-        Button(onClick = { showForm = true }, colors = ButtonDefaults.buttonColors(containerColor = accent)) {
-            Text("+  ${AppConfig.addLabel}")
-        }
-        Text("Idées de catégories : " + AppConfig.categories.joinToString(" · "), color = pal.muted, fontSize = 12.sp)
-        Text("Tout ce que tu ajoutes reste dans ton téléphone, exportable en JSON depuis les Réglages.",
-            color = pal.muted, fontSize = 12.sp)
-    }
-    if (showForm) ItemFormDialog(null, pal, accent, onDismiss = { showForm = false },
-        onSave = { showForm = false; onSave(it) })
-}
-
-@Composable
 private fun SettingsScreen(pal: Palette, accent: Color, theme: String, onTheme: (String) -> Unit,
                            accentIdx: Int, onAccent: (Int) -> Unit, grid: Boolean, onGrid: (Boolean) -> Unit,
                            safeMode: Boolean, onSafe: (Boolean) -> Unit,
@@ -464,27 +524,41 @@ private fun SettingsScreen(pal: Palette, accent: Color, theme: String, onTheme: 
                            onMessage: (String) -> Unit) {
     val context = LocalContext.current
     var crashText by remember { mutableStateOf<String?>(null) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) {
+        if (uri != null) Thread {
             val ok = runCatching {
                 context.contentResolver.openOutputStream(uri)?.use {
                     it.write(LeafJson.exportJson(AppConfig.name, AppConfig.version, items).toByteArray(Charsets.UTF_8))
                 }
             }.isSuccess
-            onMessage(if (ok) "Export JSON enregistré (${items.size} éléments)." else "Export impossible.")
-        }
+            mainHandler.post { onMessage(if (ok) "Export JSON enregistré (${items.size} éléments)." else "Export impossible.") }
+        }.start()
+    }
+    val csvLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) Thread {
+            val ok = runCatching {
+                context.contentResolver.openOutputStream(uri)?.use {
+                    it.write(csvExport(items).toByteArray(Charsets.UTF_8))
+                }
+            }.isSuccess
+            mainHandler.post { onMessage(if (ok) "Export CSV enregistré (${items.size} lignes)." else "Export CSV impossible.") }
+        }.start()
     }
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
+        if (uri != null) Thread {
             val text = runCatching {
                 context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText() ?: ""
             }.getOrElse { "" }
             val parsed = LeafJson.parseItems(text)
-            if (parsed.isEmpty()) onMessage("Aucun élément lisible dans ce fichier JSON.")
-            else onImport(parsed)
-        }
+            mainHandler.post {
+                if (parsed.isEmpty()) onMessage("Aucun élément lisible dans ce fichier JSON.")
+                else onImport(parsed)
+            }
+        }.start()
     }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -511,8 +585,8 @@ private fun SettingsScreen(pal: Palette, accent: Color, theme: String, onTheme: 
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Mode sûr", color = pal.text)
-                Text("Masque le panneau spécial, liste simple.", color = pal.muted, fontSize = 11.sp)
+                Text("Mode calme et sûr", color = pal.text)
+                Text("Sans animations ni panneau spécial, liste simple et légère.", color = pal.muted, fontSize = 11.sp)
             }
             Switch(safeMode, onSafe)
         }
@@ -527,7 +601,32 @@ private fun SettingsScreen(pal: Palette, accent: Color, theme: String, onTheme: 
                 Text("Importer JSON")
             }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { csvLauncher.launch("${AppConfig.name}-export.csv") }) {
+                Text("Exporter CSV")
+            }
+            OutlinedButton(onClick = {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText(AppConfig.name, textList(AppConfig.name, items)))
+                onMessage("Liste copiée (${items.size} éléments).")
+            }) { Text("Copier la liste") }
+        }
         OutlinedButton(onClick = onRestoreSeeds) { Text("Restaurer le contenu de départ manquant") }
+        val dups = duplicateTitles(items)
+        if (dups.isNotEmpty())
+            Text("⚠ ${dups.size} titre(s) en double : ${dups.take(5).joinToString(", ")}",
+                color = Color(0xFFF59E0B), fontSize = 12.sp)
+        HorizontalDivider()
+        Text("Répartition par catégorie", color = accent, fontWeight = FontWeight.Bold)
+        val catCounts = categoryCounts(items, AppConfig.categories)
+        val maxCat = (catCounts.maxOfOrNull { it.second } ?: 1).coerceAtLeast(1)
+        catCounts.take(10).forEach { (c, n) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("$c ($n)", color = pal.text, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                LinearProgressIndicator(progress = { n.toFloat() / maxCat }, color = accent,
+                    modifier = Modifier.width(120.dp))
+            }
+        }
         HorizontalDivider()
         Text("Journal de crash", color = accent, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

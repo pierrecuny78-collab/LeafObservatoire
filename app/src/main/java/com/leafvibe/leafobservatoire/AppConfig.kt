@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 
 object AppConfig {
     const val name = "LeafObservatoire"
-    const val version = "0.2.0"
+    const val version = "0.3.0"
     const val tagline = "Observer le ciel, noter ce qu'on voit"
     const val glyph = "🔭"
     const val prefsName = "leafobservatoire"
@@ -32,16 +32,23 @@ object AppConfig {
         Color(0xFF4ADE80), Color(0xFFA78BFA), Color(0xFF38BDF8))
     val categories = listOf("Lune & planètes", "Constellations", "Étoiles & amas",
         "Galaxies & nébuleuses", "Journal de nuit", "Matériel",
-        "Conditions & lieux", "Organisation", "Service", "Lieu", "Produit", "Personnel")
+        "Conditions & lieux", "Organisation", "Service", "Lieu", "Produit", "Personnel", "Phénomènes", "Étoiles doubles", "Comètes & astéroïdes", "Sites d'observation")
     val statuses = listOf("Observé", "À observer", "En cours de suivi", "Archivé")
     const val territory = "Territoire : l'observation pratique — le ciel d'abord (Lune du jour calculée, planètes, constellations de saison, objets Messier, journal de nuit, matériel, conditions), distinct de LeafAstronomie qui porte le savoir. Tes fiches d'observation de la première version (organisations, services, lieux, produits : points positifs, à améliorer, sources, note) sont conservées dans leurs catégories d'origine."
     const val limits = "Limite honnête : la phase de Lune est calculée sur l'appareil (précise à quelques heures), mais pas de carte du ciel en temps réel ni de météo : pour pointer, une carte tournante ou une appli de planétarium reste le compagnon. Les magnitudes et saisons sont des repères, le ciel réel dépend de ton lieu et de la pollution lumineuse."
+
+    val quickAdds = listOf(
+        Triple("Objet à observer", "Étoiles & amas", "Constellation"),
+        Triple("Nuit d'observation", "Journal de nuit", "Lieu et date"),
+        Triple("Matériel à régler", "Matériel", "Instrument"),
+        Triple("Lieu à tester", "Sites d'observation", "Commune"),
+        Triple("Fiche organisation", "Organisation", "Ville / contexte"))
 
     fun categoryGlyph(category: String): String = when (category) {
         "Lune & planètes" -> "🪐"; "Constellations" -> "✨"; "Étoiles & amas" -> "⭐"
         "Galaxies & nébuleuses" -> "🌌"; "Journal de nuit" -> "📓"; "Matériel" -> "🔭"
         "Conditions & lieux" -> "🌃"; "Organisation" -> "🏢"; "Service" -> "🛎"
-        "Lieu" -> "📍"; "Produit" -> "📦"; else -> "🔭"
+        "Lieu" -> "📍"; "Produit" -> "📦"; "Phénomènes" -> "🌠"; "Étoiles doubles" -> "👯"; "Comètes & astéroïdes" -> "☄"; "Sites d'observation" -> "🏕"; else -> "🔭"
     }
 
     private fun s(id: Long, title: String, cat: String, sub: String, desc: String,
@@ -87,5 +94,24 @@ object AppConfig {
         s(34, "Fiche service (modèle)", "Service", "Ville / contexte", "Qualité du service, délais, accueil : ce qui marche, ce qui coince, avec la source de ton observation.", "fiche,modèle", "En cours de suivi", false, 0.0),
         s(35, "Fiche lieu (modèle)", "Lieu", "Ville / contexte", "Un lieu observé : ambiance, accessibilité, points forts et points à améliorer, note personnelle en étoiles.", "fiche,modèle", "En cours de suivi", false, 0.0),
         s(36, "Fiche produit (modèle)", "Produit", "Contexte d'achat ou d'usage", "Produit observé à l'usage : qualités réelles, défauts constatés, source ou lien du produit.", "fiche,modèle", "En cours de suivi", false, 0.0)
+    ,
+        s(101, "Perséides, pluie d'août", "Phénomènes", "Étoiles filantes — été", "Pic vers le 12 août : jusqu'à 60 météores par heure sous ciel noir, loin de la Lune. S'allonger et regarder large, sans instrument.", "été,météores", "À observer", true, 2.0),
+        s(102, "Géminides, pluie de décembre", "Phénomènes", "Étoiles filantes — hiver", "Pic vers le 14 décembre, souvent la plus riche de l'année : vêtements très chauds, thermos, patience.", "hiver,météores", "À observer", false, 2.0),
+        s(103, "Passage de l'ISS", "Phénomènes", "Station spatiale", "Un point très brillant qui traverse le ciel en quelques minutes, sans clignoter : les horaires se prévoient à la minute.", "iss,passage", "À observer", true, -3.0),
+        s(104, "Lumière zodiacale", "Phénomènes", "Printemps / automne", "Faible lueur triangulaire après le crépuscule au printemps : exige un ciel vraiment noir et aucun éclairage.", "printemps,lueur", "À observer", false, 5.0),
+        s(105, "Epsilon de la Lyre, la double-double", "Étoiles doubles", "Lyre — été", "Deux étoiles, chacune double elle-même : un bon test de la qualité du ciel et du télescope.", "été,double", "À observer", false, 4.6),
+        s(106, "Mizar et Alcor", "Étoiles doubles", "Grande Ourse — printemps", "Le test de vue des anciens : séparer les deux à l'œil nu dans le manche de la casserole.", "printemps,double", "À observer", true, 2.2),
+        s(107, "Comète du moment", "Comètes & astéroïdes", "À suivre", "Les comètes brillantes sont rares et imprévisibles : noter ici celle du moment, sa magnitude et sa trajectoire.", "comète,suivi", "En cours de suivi", false, 8.0),
+        s(108, "Astéroïde géocroiseur en approche", "Comètes & astéroïdes", "Suivi", "Un point qui bouge d'heure en heure par rapport aux étoiles : le dessiner deux fois dans la nuit prouve le déplacement.", "astéroïde,déplacement", "En cours de suivi", false, 11.0),
+        s(109, "Mon site noir de référence", "Sites d'observation", "Lieu habituel", "Horizon dégagé, pas de lampadaire direct, accès voiture facile : noter le Bortle estimé et les meilleurs mois.", "lieu,bortle", "En cours de suivi", true, 0.0),
+        s(110, "Sortie club ou observatoire public", "Sites d'observation", "Soirée publique", "Observer dans de gros instruments et apprendre des autres : noter les dates des prochaines soirées.", "club,public", "À observer", false, 0.0),
+        s(111, "Voie lactée d'été au zénith", "Galaxies & nébuleuses", "Été", "En juillet-août vers minuit, la bande laiteuse traverse le ciel du Cygne au Sagittaire : jumelles indispensables.", "été,voie lactée", "À observer", true, 4.0),
+        s(112, "Amas globulaire d'Hercule au télescope", "Étoiles & amas", "M13 — printemps/été", "À fort grossissement, le bord de l'amas se résout en centaines d'étoiles : le spectacle monte avec le diamètre.", "printemps,amas", "À observer", false, 5.8),
+        s(113, "Mers et cratères de la Lune", "Lune & planètes", "Lune", "Mer de la Tranquillité, cratère Tycho et ses raies, Copernic au terminateur : une carte lunaire change tout.", "lune,carte", "À observer", true, -12.0),
+        s(114, "Occultation : la Lune cache une étoile", "Phénomènes", "Événement daté", "L'étoile disparaît d'un coup derrière le bord lunaire : chronométrer la seconde exacte est un vrai sport.", "lune,occultation", "À observer", false, 3.0),
+        s(115, "Collimation du télescope", "Matériel", "Réglage", "Miroirs alignés = étoiles ponctuelles. Vérifier sur une étoile brillante défocalisée avant chaque grande nuit.", "réglage,miroirs", "En cours de suivi", false, 0.0),
+        s(116, "Oculaires : lequel pour quoi", "Matériel", "Grossissement", "Faible grossissement pour les grandes nébuleuses, fort pour Lune et planètes : le calculateur du panneau aide.", "oculaire,grossissement", "En cours de suivi", true, 0.0),
+        s(117, "Checklist de sortie", "Journal de nuit", "Préparation", "Lampe rouge, piles, cartes, carnet, vêtements chauds, thermos, chaise : cocher avant de partir, pas sur place.", "checklist,sortie", "En cours de suivi", true, 0.0),
+        s(118, "Bilan de saison", "Journal de nuit", "Retour", "Objets vus, plus belle nuit, ce qui reste à tenter : relire avant la saison suivante.", "bilan,saison", "En cours de suivi", false, 0.0)
     )
 }
