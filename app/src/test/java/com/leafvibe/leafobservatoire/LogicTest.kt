@@ -31,8 +31,8 @@ class LogicTest {
     }
 
     @Test fun jsonAllerRetour() {
-        val original = listOf(LeafItem(id = 42, title = "Titre \\"cité\\" é", category = "Cat",
-            sub = "sous", desc = "ligne1\\nligne2", tags = listOf("a", "b"), status = "Actif",
+        val original = listOf(LeafItem(id = 42, title = "Titre \"cité\" é", category = "Cat",
+            sub = "sous", desc = "ligne1\nligne2", tags = listOf("a", "b"), status = "Actif",
             fav = true, on = true, value = 12.5, rating = 4, note = "note", extra = "lien",
             updated = 123456789L))
         val json = LeafJson.exportJson("Test", "0.2.0", original)
@@ -48,8 +48,8 @@ class LogicTest {
 
     @Test fun importTolerantEtFusionSansDoublon() {
         val imported = LeafJson.parseItems(
-            "[{\\"title\\":\\"Nouveau\\",\\"category\\":\\"Cat\\"},{\\"name\\":\\"Autre nom\\"}," +
-            "{\\"title\\":\\"\\"},\\"pas un objet\\"]")
+            "[{\"title\":\"Nouveau\",\"category\":\"Cat\"},{\"name\":\"Autre nom\"}," +
+            "{\"title\":\"\"},\"pas un objet\"]")
         assertEquals(2, imported.size)
         val existing = listOf(item(1, "Nouveau"))
         val (merged, added) = mergeImport(existing, imported)
@@ -66,6 +66,7 @@ class LogicTest {
         val st = stats(seeds)
         assertEquals(seeds.size, st.total)
     }
+
 
     @Test fun migrationAncienFormatObservatoire() {
         val inner = "{\"name\":\"Mairie\",\"type\":\"Organisation\"," +
@@ -86,7 +87,6 @@ class LogicTest {
     }
 
     @Test fun phaseDeLune() {
-        // nouvelle lune de référence
         assertEquals(0.0, moonAgeDays(NEW_MOON_REF_MS), 0.01)
         assertEquals(0.0, moonIllumination(0.0), 0.01)
         assertEquals(1.0, moonIllumination(SYNODIC_DAYS / 2), 0.01)
@@ -97,5 +97,4 @@ class LogicTest {
         assertEquals("été", seasonName(7))
         assertEquals("hiver", seasonName(1))
     }
-
 }
