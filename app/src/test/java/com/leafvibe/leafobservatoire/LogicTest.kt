@@ -141,4 +141,62 @@ class LogicTest {
         assertTrue(AppConfig.categories.containsAll(listOf("Organisation", "Service", "Lieu", "Produit")))
         assertTrue(AppConfig.seeds().any { it.category == "Organisation" })
     }
+
+    @Test fun nouveautes040Explorer() {
+        // carte du ciel : constellations complètes et cohérentes
+        assertTrue("au moins 16 constellations", CONSTELLATIONS.size >= 16)
+        assertEquals(CONSTELLATIONS.size, CONSTELLATIONS.map { it.name }.distinct().size)
+        CONSTELLATIONS.forEach { c ->
+            assertTrue(c.stars.size >= 4)
+            assertTrue(c.lines.all { (a, b) -> a in c.stars.indices && b in c.stars.indices })
+            assertTrue(c.cx in 0f..1f && c.cy in 0f..1f)
+            assertTrue(c.story.isNotBlank() && c.toSee.isNotBlank() && c.mainStar.isNotBlank())
+        }
+        assertEquals("Orion", constellationByName("Orion")?.name)
+        assertNull(constellationByName("Inexistante"))
+        // système solaire : 8 planètes, angles moyens bornés et périodiques
+        assertEquals(8, PLANETS.size)
+        assertEquals(listOf("Mercure","Vénus","Terre","Mars","Jupiter","Saturne","Uranus","Neptune"),
+            PLANETS.map { it.name })
+        PLANETS.forEach { p ->
+            val a = planetAngleDeg(1767225600000L, p.periodDays, p.phase0)
+            assertTrue(a in 0.0..360.0)
+            val b = planetAngleDeg(1767225600000L + (p.periodDays * 86400000.0).toLong(),
+                p.periodDays, p.phase0)
+            assertEquals(a, b, 0.5)
+        }
+        // corps, sens, machines
+        assertTrue(BODY_SYSTEMS.size >= 7)
+        assertTrue(BODY_SYSTEMS.any { it.name == "L'œil" })
+        assertTrue(BODY_SYSTEMS.any { it.name == "L'oreille" })
+        BODY_SYSTEMS.forEach { sys ->
+            assertTrue(sys.parts.size >= 3)
+            assertTrue(sys.parts.all { it.detail.isNotBlank() && it.fact.isNotBlank() })
+        }
+        assertTrue(MACHINES.any { it.name == "Moteur à explosion" })
+        assertTrue(MACHINES.any { it.name == "Avion" })
+        MACHINES.forEach { m -> assertTrue(m.parts.size >= 4) }
+        // quiz cohérent
+        assertTrue(QUIZ.size >= 16)
+        QUIZ.forEach { q ->
+            assertEquals(3, q.choices.size)
+            assertTrue(q.answer in q.choices.indices)
+            assertTrue(q.why.isNotBlank())
+        }
+        assertEquals(QUIZ.size, quizScore(QUIZ.map { it.answer }))
+        assertEquals(0, quizScore(List(QUIZ.size) { null }))
+        // graines 0.4.0 : ajout unique, anciennes fiches intactes
+        val seeds = AppConfig.seeds()
+        assertTrue("au moins 72 fiches de départ", seeds.size >= 72)
+        assertTrue(seeds.count { it.id % 1000 >= 200 } >= 18)
+        assertTrue(AppConfig.categories.containsAll(listOf("Corps humain", "Sens", "Machines",
+            "Organisation", "Service", "Lieu", "Produit")))
+        val existing = seeds.filter { it.id % 1000 < 200 }.drop(5) +
+            item(888888, "Fiche organisation de Pierre", "Organisation")
+        val missing = missingSeedsFrom(existing, seeds, 200)
+        assertEquals(seeds.count { it.id % 1000 >= 200 }, missing.size)
+        assertEquals(0, missingSeedsFrom(existing + missing, seeds, 200).size)
+        assertTrue((existing + missing).any { it.title == "Fiche organisation de Pierre" })
+        assertEquals("0.4.0", AppConfig.version)
+    }
 }

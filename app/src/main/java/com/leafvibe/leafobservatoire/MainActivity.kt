@@ -52,16 +52,20 @@ class MainActivity : ComponentActivity() {
         val initial: List<LeafItem> = when {
             v2 != null -> {
                 val existing = LeafJson.parseItems(v2)
-                if (prefs.getBoolean("seed_v3_done", false)) existing
-                else {
-                    // 0.3.0 : nouvelles fiches de départ ajoutées une seule fois,
-                    // fiches de Pierre intactes, anciennes graines supprimées non ressuscitées.
-                    val merged = existing + missingNewSeeds(existing, AppConfig.seeds())
-                    prefs.edit().putBoolean("seed_v3_done", true)
+                // Nouvelles fiches de départ ajoutées une seule fois par version
+                // (0.3.0 puis 0.4.0) : fiches de Pierre intactes, anciennes
+                // graines supprimées non ressuscitées, ancien format conservé.
+                var merged = existing
+                if (!prefs.getBoolean("seed_v3_done", false))
+                    merged = merged + missingSeedsFrom(merged, AppConfig.seeds(), 100)
+                        .filter { it.id % 1000 < 200 }
+                if (!prefs.getBoolean("seed_v4_done", false))
+                    merged = merged + missingSeedsFrom(merged, AppConfig.seeds(), 200)
+                if (merged.size != existing.size)
+                    prefs.edit().putBoolean("seed_v3_done", true).putBoolean("seed_v4_done", true)
                         .putString("items_v2", LeafJson.exportJson(AppConfig.name, AppConfig.version, merged))
                         .apply()
-                    merged
-                }
+                merged
             }
             legacyRaw != null -> {
                 val legacy = if (AppConfig.legacyKind == "simple") LeafJson.parseLegacySimple(legacyRaw)
@@ -83,8 +87,8 @@ class MainActivity : ComponentActivity() {
             }
             else -> AppConfig.seeds()
         }
-        if (!prefs.getBoolean("seed_v3_done", false))
-            prefs.edit().putBoolean("seed_v3_done", true).apply()
+        if (!prefs.getBoolean("seed_v3_done", false) || !prefs.getBoolean("seed_v4_done", false))
+            prefs.edit().putBoolean("seed_v3_done", true).putBoolean("seed_v4_done", true).apply()
         setContent { LeafApp(initial) }
     }
 }
@@ -166,7 +170,7 @@ private fun LeafApp(initial: List<LeafItem>) {
         Scaffold(containerColor = pal.bg,
             bottomBar = {
                 NavigationBar(containerColor = pal.panel) {
-                    listOf("Accueil" to "⌂", "Réglages" to "⚙").forEachIndexed { idx, (label, icon) ->
+                    listOf("Accueil" to "⌂", "Explorer" to "🔭", "Réglages" to "⚙").forEachIndexed { idx, (label, icon) ->
                         NavigationBarItem(selected = tab == idx, onClick = { tab = idx },
                             icon = { Text(icon, fontSize = 19.sp) }, label = { Text(label, fontSize = 11.sp) })
                     }
@@ -178,7 +182,20 @@ private fun LeafApp(initial: List<LeafItem>) {
                 }
             }) { pad ->
             when (tab) {
-                1 -> SettingsScreen(pal, accent, theme, { theme = it; saveUi() },
+                1 -> Box(Modifier.padding(pad)) {
+                    ExplorerScreen(pal.text, pal.muted, accent, pal.panel, safeMode,
+                        onAddFiche = { title, cat, sub, desc ->
+                            if (items.none { normalize(it.title) == normalize(title) }) {
+                                items.add(0, LeafItem(id = System.currentTimeMillis(), title = title,
+                                    category = cat, sub = sub, desc = desc,
+                                    status = "À observer", on = true,
+                                    updated = System.currentTimeMillis()))
+                                save(); message = "« $title » ajouté à tes fiches."
+                            } else message = "« $title » est déjà dans tes fiches."
+                            tab = 0
+                        })
+                }
+                2 -> Box(Modifier.padding(pad)) { SettingsScreen(pal, accent, theme, { theme = it; saveUi() },
                     accentIdx, { accentIdx = it; saveUi() }, grid, { grid = it; saveUi() },
                     safeMode, { safeMode = it; saveUi() }, items.toList(), st,
                     onImport = { imported ->
@@ -192,7 +209,7 @@ private fun LeafApp(initial: List<LeafItem>) {
                         items.addAll(missing); save()
                         message = "${missing.size} contenu(s) de départ restauré(s)."
                     },
-                    onMessage = { message = it })
+                    onMessage = { message = it }) }
                 else -> {
                     val cols = if (grid && !safeMode) 2 else 1
                     LazyVerticalGrid(columns = GridCells.Fixed(cols),
@@ -597,7 +614,7 @@ private fun SettingsScreen(pal: Palette, accent: Color, theme: String, onTheme: 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { exportLauncher.launch("${AppConfig.name}-export.json") },
                 colors = ButtonDefaults.buttonColors(containerColor = accent)) { Text("Exporter JSON") }
-            OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
+            OutlinedButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
                 Text("Importer JSON")
             }
         }

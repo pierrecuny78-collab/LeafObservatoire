@@ -415,3 +415,12 @@ fun textList(app: String, items: List<LeafItem>): String =
             (if (it.status.isNotBlank()) " — " + it.status else "") +
             (if (it.fav) " ★" else "")
     }
+
+/** Graines d'une version (numéro >= seuil dans leur base) absentes de la
+ *  bibliothèque : ajoutées une seule fois à la mise à jour (marqueur dédié),
+ *  sans ressusciter les anciennes graines supprimées ni toucher aux fiches. */
+fun missingSeedsFrom(existing: List<LeafItem>, seeds: List<LeafItem>, from: Int): List<LeafItem> {
+    val titles = existing.map { normalize(it.title) }.toSet()
+    val ids = existing.map { it.id }.toSet()
+    return seeds.filter { it.seed && it.id % 1000 >= from && it.id !in ids && normalize(it.title) !in titles }
+}

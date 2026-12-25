@@ -4,14 +4,14 @@ import androidx.compose.ui.graphics.Color
 
 object AppConfig {
     const val name = "LeafObservatoire"
-    const val version = "0.3.0"
-    const val tagline = "Observer le ciel, noter ce qu'on voit"
+    const val version = "0.4.0"
+    const val tagline = "Observer le ciel, le corps et les machines"
     const val glyph = "🔭"
     const val prefsName = "leafobservatoire"
     const val legacyKey = "items"
     const val legacyKind = "observatoire"
     const val thirdTheme = "Nuit rouge"
-    const val searchHint = "Rechercher un objet du ciel, une constellation, une fiche…"
+    const val searchHint = "Rechercher : ciel, corps, machine, fiche…"
     const val addLabel = "Observer"
     const val addTitle = "Nouvelle observation"
     const val addHint = "Un objet du ciel à observer, une nuit à consigner, ou une fiche d'observation (organisation, service, lieu, produit) comme dans la première version."
@@ -32,23 +32,25 @@ object AppConfig {
         Color(0xFF4ADE80), Color(0xFFA78BFA), Color(0xFF38BDF8))
     val categories = listOf("Lune & planètes", "Constellations", "Étoiles & amas",
         "Galaxies & nébuleuses", "Journal de nuit", "Matériel",
-        "Conditions & lieux", "Organisation", "Service", "Lieu", "Produit", "Personnel", "Phénomènes", "Étoiles doubles", "Comètes & astéroïdes", "Sites d'observation")
+        "Conditions & lieux", "Organisation", "Service", "Lieu", "Produit", "Personnel", "Phénomènes", "Étoiles doubles", "Comètes & astéroïdes", "Sites d'observation", "Corps humain", "Sens", "Machines")
     val statuses = listOf("Observé", "À observer", "En cours de suivi", "Archivé")
-    const val territory = "Territoire : l'observation pratique — le ciel d'abord (Lune du jour calculée, planètes, constellations de saison, objets Messier, journal de nuit, matériel, conditions), distinct de LeafAstronomie qui porte le savoir. Tes fiches d'observation de la première version (organisations, services, lieux, produits : points positifs, à améliorer, sources, note) sont conservées dans leurs catégories d'origine."
-    const val limits = "Limite honnête : la phase de Lune est calculée sur l'appareil (précise à quelques heures), mais pas de carte du ciel en temps réel ni de météo : pour pointer, une carte tournante ou une appli de planétarium reste le compagnon. Les magnitudes et saisons sont des repères, le ciel réel dépend de ton lieu et de la pollution lumineuse."
+    const val territory = "Territoire : observer et explorer — le ciel (carte schématique interactive, constellations, Lune calculée, système solaire animé, journal de nuit), le corps humain et les sens (œil, oreille, cerveau, cœur… en schémas), et les machines (moteur, avion, engrenages). Distinct de LeafAstronomie qui porte le savoir. Tes fiches d'observation de la première version (organisations, services, lieux, produits) sont conservées dans leurs catégories d'origine."
+    const val limits = "Limites honnêtes : la carte du ciel est un schéma d'apprentissage (pas les positions réelles de ce soir, pas de météo), les positions des planètes sont des moyennes approximatives, et les vues corps/machines sont des schémas interactifs dessinés dans l'application — pas de vrai modèle 3D. La phase de Lune est calculée sur l'appareil, précise à quelques heures."
 
     val quickAdds = listOf(
         Triple("Objet à observer", "Étoiles & amas", "Constellation"),
         Triple("Nuit d'observation", "Journal de nuit", "Lieu et date"),
         Triple("Matériel à régler", "Matériel", "Instrument"),
         Triple("Lieu à tester", "Sites d'observation", "Commune"),
-        Triple("Fiche organisation", "Organisation", "Ville / contexte"))
+        Triple("Fiche organisation", "Organisation", "Ville / contexte"),
+        Triple("Observation du corps", "Corps humain", "Organe / sens"),
+        Triple("Machine à comprendre", "Machines", "Mécanisme"))
 
     fun categoryGlyph(category: String): String = when (category) {
         "Lune & planètes" -> "🪐"; "Constellations" -> "✨"; "Étoiles & amas" -> "⭐"
         "Galaxies & nébuleuses" -> "🌌"; "Journal de nuit" -> "📓"; "Matériel" -> "🔭"
         "Conditions & lieux" -> "🌃"; "Organisation" -> "🏢"; "Service" -> "🛎"
-        "Lieu" -> "📍"; "Produit" -> "📦"; "Phénomènes" -> "🌠"; "Étoiles doubles" -> "👯"; "Comètes & astéroïdes" -> "☄"; "Sites d'observation" -> "🏕"; else -> "🔭"
+        "Lieu" -> "📍"; "Produit" -> "📦"; "Phénomènes" -> "🌠"; "Étoiles doubles" -> "👯"; "Comètes & astéroïdes" -> "☄"; "Sites d'observation" -> "🏕"; "Corps humain" -> "🧍"; "Sens" -> "👁"; "Machines" -> "⚙"; else -> "🔭"
     }
 
     private fun s(id: Long, title: String, cat: String, sub: String, desc: String,
@@ -112,6 +114,25 @@ object AppConfig {
         s(115, "Collimation du télescope", "Matériel", "Réglage", "Miroirs alignés = étoiles ponctuelles. Vérifier sur une étoile brillante défocalisée avant chaque grande nuit.", "réglage,miroirs", "En cours de suivi", false, 0.0),
         s(116, "Oculaires : lequel pour quoi", "Matériel", "Grossissement", "Faible grossissement pour les grandes nébuleuses, fort pour Lune et planètes : le calculateur du panneau aide.", "oculaire,grossissement", "En cours de suivi", true, 0.0),
         s(117, "Checklist de sortie", "Journal de nuit", "Préparation", "Lampe rouge, piles, cartes, carnet, vêtements chauds, thermos, chaise : cocher avant de partir, pas sur place.", "checklist,sortie", "En cours de suivi", true, 0.0),
-        s(118, "Bilan de saison", "Journal de nuit", "Retour", "Objets vus, plus belle nuit, ce qui reste à tenter : relire avant la saison suivante.", "bilan,saison", "En cours de suivi", false, 0.0)
+        s(118, "Bilan de saison", "Journal de nuit", "Retour", "Objets vus, plus belle nuit, ce qui reste à tenter : relire avant la saison suivante.", "bilan,saison", "En cours de suivi", false, 0.0),
+        s(201, "L'œil, caméra vivante", "Sens", "Vision", "Cornée, iris, cristallin, rétine : le schéma interactif est dans l'onglet Explorer, section Corps & sens. Note ici ce que tu observes (vision nocturne, couleurs des étoiles…).", "œil,vision,sens", "En cours de suivi", true, 0.0),
+        s(202, "L'oreille et l'équilibre", "Sens", "Audition", "Pavillon, tympan, osselets, cochlée et canaux semi-circulaires : schéma dans Explorer. Protéger ses oreilles des bruits forts, les cellules ciliées ne repoussent pas.", "oreille,audition,équilibre", "En cours de suivi", true, 0.0),
+        s(203, "Le cerveau en bref", "Corps humain", "Système nerveux", "86 milliards de neurones : cortex, cervelet, hippocampe, tronc cérébral. Schéma et rôles dans Explorer, section Corps & sens.", "cerveau,neurones", "En cours de suivi", false, 0.0),
+        s(204, "Le cœur, pompe double", "Corps humain", "Circulation", "Environ 100 000 battements par jour. Oreillettes, ventricules, valves et aorte dans le schéma Explorer.", "cœur,sang", "En cours de suivi", false, 0.0),
+        s(205, "Poumons et respiration", "Corps humain", "Respiration", "300 millions d'alvéoles échangent oxygène et gaz carbonique ; le diaphragme est le moteur. Schéma dans Explorer.", "poumons,respiration", "En cours de suivi", false, 0.0),
+        s(206, "Squelette et muscles", "Corps humain", "Mouvement", "206 os, plus de 600 muscles qui travaillent par paires opposées. Schéma dans Explorer.", "os,muscles", "En cours de suivi", false, 0.0),
+        s(207, "Peau, toucher, goût, odorat", "Sens", "Sens chimiques et tactiles", "La peau est le plus grand organe ; goût et odorat travaillent ensemble. Schéma dans Explorer.", "peau,toucher,goût,odorat", "En cours de suivi", false, 0.0),
+        s(208, "Moteur 4 temps animé", "Machines", "Mécanique", "Admission, compression, explosion, échappement : l'animation pas à pas est dans Explorer, section Machines. Seule l'explosion pousse le piston.", "moteur,piston,explosion", "En cours de suivi", true, 0.0),
+        s(209, "Pourquoi un avion vole", "Machines", "Aéronautique", "L'aile crée la portance, le moteur pousse, les gouvernes dirigent. Schéma tournant dans Explorer, section Machines.", "avion,aile,portance", "En cours de suivi", true, 0.0),
+        s(210, "Engrenages, leviers, poulies", "Machines", "Machines simples", "Échanger force contre vitesse : vitesses de vélo, cric, brouette, étau. Schéma animé dans Explorer.", "engrenage,levier,poulie", "En cours de suivi", false, 0.0),
+        s(211, "Le Soleil, notre étoile", "Lune & planètes", "Système solaire", "1,4 million de kilomètres de diamètre ; sa lumière met 8 minutes à nous arriver. Ne jamais le regarder sans filtre solaire certifié.", "soleil,étoile", "En cours de suivi", true, -26.0),
+        s(212, "Uranus couchée sur le côté", "Lune & planètes", "Système solaire", "Son axe incliné à 98° la fait rouler sur son orbite ; année de 84 ans. À retrouver dans le modèle animé Explorer.", "uranus,planète", "À observer", false, 5.7),
+        s(213, "Neptune et ses vents", "Lune & planètes", "Système solaire", "La plus lointaine des huit planètes ; vents jusqu'à 2 100 km/h. Modèle animé dans Explorer.", "neptune,planète", "À observer", false, 7.9),
+        s(214, "Mercure au crépuscule", "Lune & planètes", "Système solaire", "La plus petite planète, jamais loin du Soleil : quelques jours par an, basse à l'horizon juste après le coucher du Soleil.", "mercure,crépuscule", "À observer", false, 0.0),
+        s(215, "Carte du ciel interactive", "Constellations", "Explorer", "16 constellations dessinées avec leurs étoiles principales : zoomer, déplacer, toucher une constellation dans l'onglet Explorer. Schéma d'apprentissage, pas la position réelle du soir.", "carte,constellations,explorer", "En cours de suivi", true, 0.0),
+        s(216, "Triangle d'été", "Constellations", "Été", "Véga, Deneb et Altaïr : trois étoiles brillantes de trois constellations différentes, repère des nuits d'été.", "été,véga,deneb,altaïr", "À observer", true, 0.0),
+        s(217, "Quiz d'observation", "Journal de nuit", "Explorer", "16 questions ciel, corps et machines avec explications, dans l'onglet Explorer. Note ton score ici et refais-le après une sortie.", "quiz,apprendre", "En cours de suivi", false, 0.0),
+        s(218, "Vision nocturne et œil adapté", "Sens", "Observation", "20 à 30 minutes dans le noir pour l'adaptation complète ; la vision périphérique voit mieux les objets faibles (vision décalée). Thème Nuit rouge pour protéger tout ça.", "vision,nuit,adaptation", "En cours de suivi", true, 0.0)
+
     )
 }
