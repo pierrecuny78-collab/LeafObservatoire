@@ -1,1 +1,26 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:allowBackup="true" android:label="LeafObservatoire" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:supportsRtl="true" android:icon="@drawable/ic_leaf_launcher"><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:name=".LeafObservatoireApp"
+        android:label="LeafObservatoire"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:icon="@drawable/ic_leaf_launcher"
+        android:roundIcon="@drawable/ic_leaf_launcher"
+        android:allowBackup="true"
+        android:supportsRtl="true">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".CrashActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+    </application>
+</manifest>
